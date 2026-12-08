@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reading Helper</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Reading Helper</h1>
+    <button id="change-text" class="btn quiet" hidden>Change text</button>
+  </header>
+
+  <main>
+    <!-- Screen 1: choose what to read -->
+    <section id="setup" class="setup">
+      <h2>What are we reading?</h2>
+      <p class="hint">Pick a story, or paste your own text in the box.</p>
+      <div id="samples" class="samples"></div>
+      <label for="text-input" class="sr-only">Text to read</label>
+      <textarea id="text-input" rows="9" placeholder="Type or paste text here…"></textarea>
+      <button id="start" class="btn primary big">Start reading</button>
+    </section>
+
+    <!-- Screen 2: read it -->
+    <section id="reader" hidden>
+      <div class="toolbar" role="group" aria-label="Reading settings">
+        <div class="tool">
+          <span class="tool-label">Size</span>
+          <button id="smaller" class="btn round" aria-label="Smaller text">A−</button>
+          <button id="bigger" class="btn round" aria-label="Bigger text">A+</button>
+        </div>
+        <div class="tool">
+          <span class="tool-label">Spacing</span>
+          <div id="spacing" class="segmented">
+            <button data-value="0">Close</button>
+            <button data-value="1">Wide</button>
+            <button data-value="2">Extra wide</button>
+          </div>
+        </div>
+        <div class="tool">
+          <span class="tool-label">Page color</span>
+          <div id="themes" class="swatches">
+            <button data-value="cream" aria-label="Cream page"></button>
+            <button data-value="white" aria-label="White page"></button>
+            <button data-value="blue" aria-label="Blue page"></button>
+            <button data-value="green" aria-label="Green page"></button>
+            <button data-value="dark" aria-label="Dark page"></button>
+          </div>
+        </div>
+        <div class="tool">
+          <span class="tool-label">Voice</span>
+          <div id="rate" class="segmented">
+            <button data-value="0.6">Slow</button>
+            <button data-value="0.85">Normal</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="hint center">Tap any word to break it apart and hear it.</p>
+      <article id="passage" class="passage"></article>
+    </section>
+  </main>
+
+  <!-- The word card: slides up when a word is tapped -->
+  <aside id="card" class="card" hidden aria-live="polite" aria-label="Word helper">
+    <button id="card-close" class="btn round close" aria-label="Close">✕</button>
+    <div id="card-parts" class="parts"></div>
+    <p id="card-note" class="card-note"></p>
+    <div class="card-actions">
+      <button id="hear-parts" class="btn primary">Hear the parts</button>
+      <button id="hear-word" class="btn">Hear the word</button>
+    </div>
+    <p id="no-speech" class="card-note warn" hidden>This browser cannot read aloud. Try Chrome.</p>
+  </aside>
+
+  <script src="js/syllables.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
