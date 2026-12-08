@@ -50,16 +50,36 @@
           </div>
         </div>
         <div class="tool">
+          <span class="tool-label">Line guide</span>
+          <div id="guide" class="segmented">
+            <button data-value="off">Off</button>
+            <button data-value="on">On</button>
+          </div>
+        </div>
+        <div class="tool">
           <span class="tool-label">Voice</span>
           <div id="rate" class="segmented">
-            <button data-value="0.6">Slow</button>
+            <button data-value="0.7">Slow</button>
             <button data-value="0.85">Normal</button>
           </div>
         </div>
+        <div id="voice-tool" class="tool" hidden>
+          <label for="voice" class="tool-label">Who reads</label>
+          <select id="voice"></select>
+        </div>
       </div>
 
-      <p class="hint center">Tap any word to break it apart and hear it.</p>
-      <article id="passage" class="passage"></article>
+      <p id="reader-hint" class="hint center"></p>
+      <div class="guide-wrap">
+        <article id="passage" class="passage"></article>
+        <div id="shade-above" class="shade" hidden></div>
+        <div id="guide-band" class="band" hidden></div>
+        <div id="shade-below" class="shade" hidden></div>
+      </div>
+      <div id="guide-buttons" class="guide-buttons" hidden>
+        <button id="line-up" class="btn round" aria-label="Previous line">▲</button>
+        <button id="line-down" class="btn round" aria-label="Next line">▼</button>
+      </div>
     </section>
   </main>
 

@@ -33,7 +33,7 @@
   };
 
   var STORE_KEY = 'reading-helper';
-  var state = { text: '', size: 30, spacing: 1, theme: 'cream', rate: 0.6 };
+  var state = { text: '', size: 30, spacing: 1, theme: 'cream', rate: 0.7, guide: false, voice: '' };
   try {
     var saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
     Object.keys(state).forEach(function (k) { if (k in saved) state[k] = saved[k]; });
@@ -52,12 +52,38 @@
   var runId = 0; // goes up whenever speech is interrupted
   var keepAlive = []; // stops Chrome dropping utterances before they finish
 
+  // Devices ship very different voices. Rank the natural-sounding ones first.
+  function voiceScore(v) {
+    var score = 0;
+    if (/natural|neural|enhanced|premium|online/i.test(v.name)) score += 100;
+    if (/^Google/i.test(v.name)) score += 60;
+    if (/^Chrome OS/i.test(v.name)) score += 30;
+    if (/samantha|ava|allison|aria|jenny/i.test(v.name)) score += 20;
+    if (/espeak|compact|novelty/i.test(v.name)) score -= 80;
+    if (/^en[-_]US/i.test(v.lang)) score += 10;
+    return score;
+  }
+
+  function englishVoices() {
+    if (!synth) return [];
+    return synth.getVoices()
+      .filter(function (v) { return /^en/i.test(v.lang); })
+      .sort(function (x, y) { return voiceScore(y) - voiceScore(x); });
+  }
+
   function pickVoice() {
-    if (!synth) return;
-    var voices = synth.getVoices();
-    voice = voices.filter(function (v) { return /^en[-_]US/i.test(v.lang) && v.localService; })[0] ||
-      voices.filter(function (v) { return /^en[-_]US/i.test(v.lang); })[0] ||
-      voices.filter(function (v) { return /^en/i.test(v.lang); })[0] || null;
+    var voices = englishVoices();
+    voice = voices.filter(function (v) { return v.name === state.voice; })[0] || voices[0] || null;
+    var menu = $('voice');
+    menu.textContent = '';
+    voices.forEach(function (v) {
+      var o = document.createElement('option');
+      o.value = v.name;
+      o.textContent = v.name.replace(/^Microsoft | - English.*$/g, '');
+      menu.appendChild(o);
+    });
+    if (voice) menu.value = voice.name;
+    $('voice-tool').hidden = voices.length < 2;
   }
   if (synth) {
     pickVoice();
@@ -224,6 +250,93 @@
     $('reader').hidden = !reading;
     $('change-text').hidden = !reading;
     if (!reading) closeCard();
+    refreshGuide();
+  }
+
+  // ---- Line guide -------------------------------------------------------
+  // Keeps one line of the passage clear and fades the others. Anything that
+  // knows where the reader is (keys, mouse, finger, later the webcam) just
+  // calls goToLine() or goToLineAt().
+
+  var lines = []; // { top, bottom, first } measured from the top of the passage
+  var lineIndex = 0;
+
+  function guideShowing() {
+    return state.guide && !$('reader').hidden && lines.length > 0;
+  }
+
+  function measureLines() {
+    var keep = lines[lineIndex] && lines[lineIndex].first;
+    var base = $('passage').getBoundingClientRect().top;
+    lines = [];
+    lineIndex = 0;
+    Array.prototype.forEach.call($('passage').querySelectorAll('.word'), function (w) {
+      var r = w.getBoundingClientRect();
+      if (!r.height) return;
+      var top = r.top - base;
+      var bottom = r.bottom - base;
+      var last = lines[lines.length - 1];
+      if (last && top < last.bottom - r.height / 2) {
+        last.top = Math.min(last.top, top);
+        last.bottom = Math.max(last.bottom, bottom);
+      } else {
+        lines.push({ top: top, bottom: bottom, first: w });
+      }
+      if (w === keep) lineIndex = lines.length - 1;
+    });
+  }
+
+  function drawGuide() {
+    var on = guideShowing();
+    $('shade-above').hidden = $('guide-band').hidden = $('shade-below').hidden = !on;
+    $('guide-buttons').hidden = !on;
+    document.body.classList.toggle('guided', on);
+    if (!on) return;
+    var line = lines[lineIndex];
+    var pad = 4;
+    var top = line.top - pad;
+    var bottom = line.bottom + pad;
+    $('shade-above').style.top = '-8px';
+    $('shade-above').style.height = (top + 8) + 'px';
+    $('guide-band').style.top = top + 'px';
+    $('guide-band').style.height = (bottom - top) + 'px';
+    $('shade-below').style.top = bottom + 'px';
+    $('shade-below').style.bottom = '-8px';
+    $('line-up').disabled = lineIndex === 0;
+    $('line-down').disabled = lineIndex === lines.length - 1;
+  }
+
+  function refreshGuide() {
+    document.body.classList.toggle('guided', state.guide && !$('reader').hidden);
+    measureLines();
+    drawGuide();
+  }
+
+  function goToLine(index, scroll) {
+    if (!guideShowing()) return;
+    lineIndex = Math.max(0, Math.min(lines.length - 1, index));
+    drawGuide();
+    if (!scroll) return;
+    var base = $('passage').getBoundingClientRect().top;
+    var top = base + lines[lineIndex].top;
+    var bottom = base + lines[lineIndex].bottom;
+    var floor = $('card').hidden ? window.innerHeight : $('card').getBoundingClientRect().top;
+    if (top < 90 || bottom > floor - 90) {
+      window.scrollBy({ top: (top + bottom) / 2 - floor / 2, behavior: 'smooth' });
+    }
+  }
+
+  // Move the guide to the line at a height on the screen.
+  function goToLineAt(clientY) {
+    if (!guideShowing()) return;
+    var y = clientY - $('passage').getBoundingClientRect().top;
+    var best = 0;
+    lines.forEach(function (line, i) {
+      var mid = (line.top + line.bottom) / 2;
+      var bestMid = (lines[best].top + lines[best].bottom) / 2;
+      if (Math.abs(mid - y) < Math.abs(bestMid - y)) best = i;
+    });
+    goToLine(best, false);
   }
 
   // ---- Settings ---------------------------------------------------------
@@ -235,6 +348,11 @@
     mark('spacing', String(state.spacing));
     mark('themes', state.theme);
     mark('rate', String(state.rate));
+    mark('guide', state.guide ? 'on' : 'off');
+    $('reader-hint').textContent = state.guide
+      ? 'Move the guide with the arrow keys, the mouse, or the ▲ ▼ buttons. Tap a word to hear it.'
+      : 'Tap any word to break it apart and hear it.';
+    refreshGuide();
   }
 
   function mark(groupId, value) {
@@ -277,15 +395,26 @@
   $('change-text').addEventListener('click', function () { show('setup'); });
 
   $('passage').addEventListener('click', function (e) {
+    goToLineAt(e.clientY);
     var b = e.target.closest('.word');
     if (b) openCard(b);
   });
+  $('passage').addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'mouse') goToLineAt(e.clientY);
+  });
+  $('line-up').addEventListener('click', function () { goToLine(lineIndex - 1, true); });
+  $('line-down').addEventListener('click', function () { goToLine(lineIndex + 1, true); });
+  window.addEventListener('resize', refreshGuide);
 
   $('card-close').addEventListener('click', closeCard);
   $('hear-parts').addEventListener('click', speakParts);
   $('hear-word').addEventListener('click', speakWord);
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && current) closeCard();
+    if (guideShowing() && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      goToLine(lineIndex + (e.key === 'ArrowDown' ? 1 : -1), true);
+    }
   });
 
   $('smaller').addEventListener('click', function () {
@@ -297,6 +426,14 @@
   choice('spacing', function (v) { state.spacing = Number(v); });
   choice('themes', function (v) { state.theme = v; });
   choice('rate', function (v) { state.rate = Number(v); });
+  $('voice').addEventListener('change', function () {
+    state.voice = $('voice').value;
+    save();
+    pickVoice();
+    stopSpeaking();
+    say('This is how I sound.', state.rate);
+  });
+  choice('guide', function (v) { state.guide = v === 'on'; });
 
   applySettings();
 })();
